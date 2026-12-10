@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contagem para 25/12/2026 08:00</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; overflow: hidden; display: grid; place-items: center;
+         font-family: system-ui, sans-serif; color: #fff; background: #0b1020; }
+
+  /* camadas do fundo: cada uma se move num ritmo diferente no parallax */
+  .layer { position: fixed; inset: -10%; pointer-events: none; transition: transform .2s ease-out; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .75;
+          animation: flutua 18s ease-in-out infinite alternate; }
+  .b1 { width: 45vmax; height: 45vmax; background: #c0392b; top: 5%;  left: 0%; }
+  .b2 { width: 40vmax; height: 40vmax; background: #1e8449; top: 45%; left: 55%; animation-duration: 22s; }
+  .b3 { width: 30vmax; height: 30vmax; background: #d4ac0d; top: 60%; left: 10%; animation-duration: 26s; }
+  .b4 { width: 28vmax; height: 28vmax; background: #6c3483; top: 0%;  left: 60%; animation-duration: 20s; }
+  @keyframes flutua {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(8vmax, -6vmax) scale(1.2); }
+  }
+  .stars { background-image: radial-gradient(#fff 1px, transparent 1.5px); background-size: 60px 60px; opacity: .25; }
+
+  .card { position: relative; padding: 2.5rem 3rem; border-radius: 28px;
+          background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
+          backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+          box-shadow: 0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4);
+          transition: transform .2s ease-out, opacity .6s; }
+  /* !important vence o transform inline que o parallax coloca no card */
+  .card.sumiu { opacity: 0; transform: scale(.6) !important; pointer-events: none; transition: transform .6s ease-in, opacity .6s; }
+  #fogos { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #fogos[hidden], #jogar[hidden] { display: none; }
+  #jogar { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); margin: 0; }
+  h1 { margin: 0 0 1.5rem; font-weight: 400; font-size: 1.1rem; text-align: center; opacity: .9; }
+  .row { display: flex; gap: 1rem; justify-content: center; }
+  .box { text-align: center; min-width: 6rem; padding: 1rem .5rem; border-radius: 18px;
+         background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+  .n { font-size: clamp(2.5rem, 10vw, 5rem); font-weight: 600; font-variant-numeric: tabular-nums;
+       text-shadow: 0 4px 20px rgba(0,0,0,.3); }
+  .l { text-transform: uppercase; letter-spacing: .15em; font-size: .75rem; opacity: .8; }
+
+  .testar { display: block; margin: 1.5rem auto 0; padding: .6rem 1.4rem; border-radius: 999px; cursor: pointer;
+            font: inherit; font-size: .85rem; color: #fff; background: rgba(255,255,255,.15);
+            border: 1px solid rgba(255,255,255,.35); }
+  .testar:hover { background: rgba(255,255,255,.25); }
+
+  /* carrinho: entra pela esquerda, ronca parado no meio e arranca para a direita */
+  .pista { position: fixed; left: 0; right: 0; bottom: 8vh; height: 90px; pointer-events: none; }
+  .carro { position: absolute; left: 50%; bottom: 0; width: 160px; margin-left: -80px; visibility: hidden; }
+  .carro.vai { visibility: visible; animation: arranca 3.5s forwards; }
+  @keyframes arranca {
+    0%   { transform: translateX(-75vw); animation-timing-function: ease-out; }
+    30%  { transform: translateX(0); }
+    35%  { transform: translateX(-3px) rotate(-1deg); }
+    40%  { transform: translateX(3px) rotate(1deg); }
+    45%  { transform: translateX(-3px) rotate(-1deg); }
+    52%  { transform: translateX(-10px) skewX(5deg); animation-timing-function: cubic-bezier(.6, 0, 1, .5); }
+    100% { transform: translateX(85vw) skewX(-14deg); }
+  }
+  .roda { transform-box: fill-box; transform-origin: center; animation: gira .3s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .fumaca { position: absolute; left: -6px; bottom: 14px; width: 18px; height: 18px; border-radius: 50%;
+            background: rgba(255,255,255,.6); animation: puff .6s ease-out infinite; }
+  .fumaca:nth-child(3) { animation-delay: .2s; }
+  .fumaca:nth-child(4) { animation-delay: .4s; }
+  @keyframes puff { from { transform: scale(.4); opacity: .8; } to { transform: translate(-60px, -12px) scale(1.8); opacity: 0; } }
+
+  #jogo { position: fixed; inset: 0; z-index: 10; background: #2e6b34; }
+  #jogo[hidden] { display: none; }
+  #tela { display: block; width: 100%; height: 100%; touch-action: none; }
+  .sair { position: absolute; top: 12px; right: 12px; padding: .5rem 1rem; border-radius: 999px; cursor: pointer;
+          font: inherit; font-size: .85rem; color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.4); }
+
+  @media (max-width: 480px) { .card { padding: 1.5rem 1rem; } .box { min-width: 0; flex: 1; } }
+  @media (prefers-reduced-motion: reduce) { .blob { animation: none; } .layer, .card { transition: none; } }
+</style>
+</head>
+<body>
+<div class="layer" data-depth="40"><div class="blob b1"></div><div class="blob b3"></div></div>
+<div class="layer" data-depth="20"><div class="blob b2"></div><div class="blob b4"></div></div>
+<div class="layer stars" data-depth="8"></div>
+
+<canvas id="fogos" hidden></canvas>
+<button class="testar" id="jogar" hidden>Jogar de novo</button>
+
+<main class="card" data-depth="-12">
+  <h1>Faltam para 25/12/2026 às 08:00 (Brasília)</h1>
+  <div class="row" aria-live="polite">
+    <div class="box"><div class="n" id="d">0</div><div class="l">dias</div></div>
+    <div class="box"><div class="n" id="h">0</div><div class="l">horas</div></div>
+    <div class="box"><div class="n" id="m">0</div><div class="l">minutos</div></div>
+    <div class="box"><div class="n" id="s">0</div><div class="l">segundos</div></div>
+  </div>
+  <button class="testar" id="testar">Testar efeito</button>
+</main>
+
+<div class="pista" aria-hidden="true">
+  <div class="carro" id="carro">
+    <svg viewBox="0 0 160 64" width="160" style="transform: scaleX(-1)"><!-- desenho espelhado para a frente apontar para a direita -->
+      <path d="M8 46 V33 Q10 26 22 25 L48 23 L66 8 Q70 5 78 5 H110 Q118 5 124 12 L138 25 Q152 27 154 35 V46 Z" fill="#e74c3c"/>
+      <path d="M55 23 L71 10 H90 V23 Z M96 10 H112 Q116 10 120 14 L129 23 H96 Z" fill="#bfe8ff"/>
+      <rect x="149" y="31" width="5" height="5" fill="#8b0000"/>
+      <circle cx="12" cy="35" r="3.5" fill="#ffe680"/>
+      <g class="roda"><circle cx="40" cy="48" r="13" fill="#222"/><circle cx="40" cy="48" r="5" fill="#ccc"/><rect x="39" y="37" width="2" height="22" fill="#ccc"/></g>
+      <g class="roda"><circle cx="124" cy="48" r="13" fill="#222"/><circle cx="124" cy="48" r="5" fill="#ccc"/><rect x="123" y="37" width="2" height="22" fill="#ccc"/></g>
+    </svg>
+    <div class="fumaca"></div><div class="fumaca"></div><div class="fumaca"></div>
+  </div>
+</div>
+
+<div id="jogo" hidden>
+  <canvas id="tela" aria-label="Jogo: desvie dos obstáculos com as setas ou arrastando o dedo/mouse"></canvas>
+  <button class="sair" id="sair">Sair</button>
+</div>
+
+<script>
+  // 08:00 de Brasília (UTC-3, sem horário de verão desde 2019), em qualquer fuso
+  const alvo = new Date('2026-12-25T08:00:00-03:00');
+  let chegou = false, efeitoAtivo = false;
+  function tick() {
+    const seg = Math.max(0, Math.ceil((alvo - Date.now()) / 1000));
+    if (efeitoAtivo) return; // durante o efeito o card fica parado em 0 0 0 0
+    d.textContent = Math.floor(seg / 86400);
+    h.textContent = Math.floor(seg % 86400 / 3600);
+    m.textContent = Math.floor(seg % 3600 / 60);
+    s.textContent = seg % 60;
+    if (seg === 0 && !chegou) {
+      chegou = true;
+      efeitoChegada();
+    }
+  }
+
+  // zeros no card, card some, fogos começam, carrinho entra; o jogo abre quando o carrinho sai
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  async function efeitoChegada() {
+    if (efeitoAtivo) return;
+    efeitoAtivo = true;
+    ac ||= new AudioContext();
+    ac.resume(); // chamado ainda dentro do clique do botão de teste, quando houver
+    d.textContent = h.textContent = m.textContent = s.textContent = 0;
+    await espera(900);
+    card.classList.add('sumiu');
+    iniciarFogos();
+    await espera(700);
+    animarCarro();
+  }
+  function voltarAoContador() {
+    pararFogos();
+    card.classList.remove('sumiu');
+    efeitoAtivo = false;
+    tick();
+  }
+
+  // ===== fogos de artifício em pixels =====
+  const g3 = fogos.getContext('2d');
+  let fogosAtivo = false, foguetes = [], faiscas = [], proxFoguete = 0, ultFogos = 0, FW, FH;
+  const GRAV = 300;
+  function iniciarFogos() {
+    if (fogosAtivo) return;
+    fogosAtivo = true;
+    fogos.hidden = false;
+    const dpr = devicePixelRatio || 1;
+    FW = innerWidth; FH = innerHeight;
+    fogos.width = FW * dpr; fogos.height = FH * dpr;
+    g3.setTransform(dpr, 0, 0, dpr, 0, 0);
+    foguetes = []; faiscas = []; proxFoguete = 0;
+    ultFogos = performance.now();
+    requestAnimationFrame(loopFogos);
+  }
+  function pararFogos() { fogosAtivo = false; fogos.hidden = true; }
+
+  function loopFogos(agora) {
+    if (!fogosAtivo) return;
+    const dt = Math.max(0, Math.min(.05, (agora - ultFogos) / 1000));
+    ultFogos = agora;
+    if ((proxFoguete -= dt) <= 0) {
+      const alturaAlvo = FH * (.12 + Math.random() * .35);
+      foguetes.push({ x: FW * (.1 + Math.random() * .8), y: FH, vy: -Math.sqrt(2 * GRAV * (FH - alturaAlvo)),
+                      cor: Math.floor(Math.random() * 360) });
+      proxFoguete = .3 + Math.random() * .6;
+    }
+    for (const f of foguetes) {
+      f.y += f.vy * dt; f.vy += GRAV * dt;
+      if (f.vy >= 0) { // chegou no alto: estoura
+        f.estourou = true;
+        const n = 50 + Math.floor(Math.random() * 30);
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * 7, v = 60 + Math.random() * 180, vida = 1 + Math.random() * .7;
+          faiscas.push({ x: f.x, y: f.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida, total: vida,
+                         cor: f.cor + Math.floor(Math.random() * 40) });
+        }
+        somFogo();
+      }
+    }
+    foguetes = foguetes.filter(f => !f.estourou);
+    for (const p of faiscas) {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 1 - 1.5 * dt; p.vy = p.vy * (1 - 1.5 * dt) + GRAV * .35 * dt;
+      p.vida -= dt;
+    }
+    faiscas = faiscas.filter(p => p.vida > 0);
+
+    // apaga aos poucos em vez de limpar tudo: deixa rastro
+    g3.globalCompositeOperation = 'destination-out';
+    g3.fillStyle = 'rgba(0,0,0,.25)';
+    g3.fillRect(0, 0, FW, FH);
+    g3.globalCompositeOperation = 'source-over';
+    g3.fillStyle = '#fff6c2';
+    for (const f of foguetes) g3.fillRect(f.x - 2, f.y - 2, 4, 6);
+    for (const p of faiscas) {
+      g3.fillStyle = `hsla(${p.cor}, 100%, 62%, ${Math.min(1, p.vida / p.total * 1.6)})`;
+      g3.fillRect(p.x - 2, p.y - 2, 4, 4);
+    }
+    requestAnimationFrame(loopFogos);
+  }
+
+  function somFogo() { // estalo curto e abafado
+    if (!ac || ac.state !== 'running') return;
+    const r = ac.createBufferSource(), filtro = ac.createBiquadFilter(), gv = ac.createGain(), t = ac.currentTime + .02;
+    r.buffer = ruido8();
+    r.loop = true;
+    filtro.type = 'lowpass'; filtro.frequency.value = 1800;
+    gv.gain.setValueAtTime(.18, t);
+    gv.gain.exponentialRampToValueAtTime(.001, t + .5);
+    r.connect(filtro).connect(gv).connect(ac.destination);
+    r.start(t); r.stop(t + .5);
+  }
+
+  let ac;
+  async function animarCarro() {
+    ac ||= new AudioContext();
+    // espera o áudio ligar para som e carro começarem juntos; sem clique prévio o navegador
+    // não libera o som, então desiste em 300 ms e o carro anda em silêncio
+    await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 300))]);
+    carro.classList.remove('vai');
+    void carro.offsetWidth; // força o navegador a reiniciar a animação
+    carro.classList.add('vai');
+    if (ac.state === 'running') som();
+  }
+
+  // som 8 bits, no tempo da animação de 3,5 s:
+  // 0 a 1 s acelera chegando, 1,05 a 1,85 s queima pneu parado, depois arranca com uma troca de marcha
+  function som() {
+    const t = ac.currentTime + .02;
+    const saida = ac.createGain();
+    saida.gain.value = .15;
+    saida.connect(ac.destination);
+    const quadrada = freq => {
+      const o = ac.createOscillator();
+      o.type = 'square';
+      o.frequency.value = freq;
+      o.start(t);
+      o.stop(t + 3.6);
+      return o;
+    };
+
+    // ruído 8 bits: valor aleatório repetido a cada 8 amostras, como o canal de ruído dos consoles antigos
+    const ruido = ac.createBufferSource();
+    ruido.buffer = ruido8();
+    ruido.loop = true;
+    ruido.start(t);
+    ruido.stop(t + 3.6);
+
+    // motor: começa em 110 Hz, grave mas ainda audível em caixinha de notebook
+    const motor = quadrada(110), f = motor.frequency, gm = ac.createGain();
+    f.setValueAtTime(110, t);
+    f.exponentialRampToValueAtTime(300, t + 1);
+    f.exponentialRampToValueAtTime(380, t + 1.15);  // acelera em ponto morto durante a queimada
+    f.setValueAtTime(380, t + 1.85);
+    f.setValueAtTime(160, t + 1.9);                 // engata e arranca
+    f.exponentialRampToValueAtTime(360, t + 2.55);
+    f.setValueAtTime(230, t + 2.6);                 // troca de marcha
+    f.exponentialRampToValueAtTime(520, t + 3.4);
+    const ronco = quadrada(30), gr = ac.createGain();
+    gr.gain.value = 25;
+    ronco.connect(gr).connect(f);
+    gm.gain.setValueAtTime(.9, t);
+    gm.gain.setValueAtTime(.55, t + 1.05); // abaixa o motor para o pneu aparecer
+    gm.gain.setValueAtTime(.9, t + 1.9);
+    gm.gain.setValueAtTime(.9, t + 3.1);
+    gm.gain.linearRampToValueAtTime(0, t + 3.5);
+    motor.connect(gm).connect(saida);
+
+    // pneu cantando: tom agudo que o ruído faz tremer de forma irregular, mais o próprio ruído filtrado
+    const pneu = quadrada(2200), gp = ac.createGain();
+    const gt = ac.createGain();
+    gt.gain.value = 400;
+    ruido.connect(gt).connect(pneu.frequency);
+    pneu.frequency.setValueAtTime(2200, t + 1.05);
+    pneu.frequency.linearRampToValueAtTime(1700, t + 2.2);
+    const filtro = ac.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.value = 3000;
+    filtro.Q.value = 2;
+    const gn = ac.createGain();
+    gn.gain.value = 1.5;
+    ruido.connect(filtro).connect(gn).connect(gp);
+    gp.gain.setValueAtTime(0, t);
+    gp.gain.setValueAtTime(0, t + 1.05);
+    gp.gain.linearRampToValueAtTime(.5, t + 1.12);
+    gp.gain.setValueAtTime(.5, t + 1.95);
+    gp.gain.linearRampToValueAtTime(0, t + 2.25);
+    pneu.connect(gp).connect(saida);
+  }
+
+  // ruído 8 bits: valor aleatório repetido a cada 8 amostras, como o canal de ruído dos consoles antigos
+  let bufRuido;
+  function ruido8() {
+    if (!bufRuido) {
+      bufRuido = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const dados = bufRuido.getChannelData(0);
+      for (let i = 0; i < dados.length; i++) dados[i] = i % 8 ? dados[i - 1] : Math.random() * 2 - 1;
+    }
+    return bufRuido;
+  }
+
+  // ===== jogo: carro visto de cima desviando de obstáculos =====
+  const g2 = tela.getContext('2d');
+  const FAIXAS = 4;
+  let W, H, pistaX, pistaW, CW, CH, J, rodando = false, ultimo = 0;
+  const teclas = {};
+  // algumas visualizações (ex.: página aberta como data:) bloqueiam localStorage; aí o recorde só dura a sessão
+  const guardar = (k, v) => { try { return v == null ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { } };
+  let recorde = +(guardar('recordeCarro') || 0);
+
+  function medir() {
+    const dpr = devicePixelRatio || 1;
+    W = innerWidth; H = innerHeight;
+    tela.width = W * dpr; tela.height = H * dpr;
+    g2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pistaW = Math.min(W - 40, 440);
+    pistaX = (W - pistaW) / 2;
+    CW = pistaW / FAIXAS * .55;
+    CH = CW * 1.75;
+  }
+  addEventListener('resize', () => { if (!jogo.hidden) medir(); });
+
+  function iniciarJogo() {
+    pararFogos();
+    jogar.hidden = true;
+    jogo.hidden = false;
+    medir();
+    J = { x: W / 2, alvoX: null, vel: 320, t: 0, dist: 0, prox: 0, objs: [], pontos: 0, fim: false, fimEm: 0,
+          parts: [], textos: [], onda: null, flash: 0, tremor: 0 };
+    if (!rodando) { rodando = true; ultimo = performance.now(); requestAnimationFrame(loop); }
+    ligarMotor();
+    tocarMusica();
+  }
+  function sairJogo() {
+    jogo.hidden = true;
+    desligarMotor();
+    pararMusica();
+    // no teste volta o contador; depois da hora de verdade ficam os fogos e um botão para jogar de novo
+    if (chegou) { iniciarFogos(); jogar.hidden = false; }
+    else voltarAoContador();
+  }
+
+  function loop(agora) {
+    if (jogo.hidden) { rodando = false; return; }
+    const dt = Math.max(0, Math.min(.05, (agora - ultimo) / 1000)); // 1º quadro pode vir com horário anterior
+    ultimo = agora;
+    if (!J.fim) atualizar(dt);
+    atualizarEfeitos(dt);
+    desenhar();
+    requestAnimationFrame(loop);
+  }
+
+  const yJogador = () => H - CH * 1.2; // centro vertical do carro do jogador
+  const faixaX = i => pistaX + pistaW / FAIXAS * (i + .5);
+
+  function gerarFileira() {
+    const ordem = [...Array(FAIXAS).keys()].sort(() => Math.random() - .5);
+    // animal atravessando: vem sozinho na fileira para sempre haver como desviar
+    if (J.t > 4 && Math.random() < Math.min(.35, .2 + J.t / 600)) { // animais ficam mais comuns com o tempo
+      const especie = ['vaca', 'capivara', 'pato'][Math.floor(Math.random() * 3)];
+      const dir = Math.random() < .5 ? 1 : -1;
+      const [w, h] = { vaca: [1.3, .8], capivara: [1, .6], pato: [.55, .4] }[especie].map(k => CW * k);
+      J.objs.push({ tipo: 'animal', especie, w, h, y: -CH,
+                    x: dir > 0 ? pistaX - w : pistaX + pistaW + w, vx: dir * (60 + Math.random() * 70) });
+      return;
+    }
+    // até 1 obstáculo por fileira no começo, até 2 a partir de 40 s e até 3 a partir de 80 s;
+    // com o tempo a fileira cheia fica mais provável, sempre deixando ao menos uma faixa livre
+    const maxObs = Math.min(FAIXAS - 1, 1 + Math.floor(J.t / 40));
+    const n = Math.max(1, Math.min(maxObs, Math.floor(Math.random() * maxObs + Math.min(.8, J.t / 200)) + 1));
+    for (let i = 0; i < n; i++) {
+      const cone = Math.random() < .45;
+      const o = { tipo: cone ? 'cone' : 'carro', x: faixaX(ordem[i]), y: -CH,
+                  w: cone ? CW * .6 : CW, h: cone ? CW * .6 : CH,
+                  cor: ['#3498db', '#f1c40f', '#9b59b6', '#ecf0f1', '#1abc9c'][Math.floor(Math.random() * 5)] };
+      // depois de 45 s alguns carros ficam trocando de faixa, cada vez mais
+      if (!cone && J.t > 45 && Math.random() < Math.min(.5, (J.t - 45) / 120)) {
+        o.vx = (Math.random() < .5 ? 1 : -1) * (40 + Math.random() * 60);
+        o.trocaFaixa = true;
+      }
+      J.objs.push(o);
+    }
+    if (Math.random() < .55) {
+      let sorte = Math.random() * 100, tipo;
+      for (tipo in BONUS) if ((sorte -= BONUS[tipo].chance) < 0) break;
+      const tam = CW * (tipo === 'estrela' ? .75 : .6);
+      J.objs.push({ tipo, x: faixaX(ordem[n]), y: -CH, w: tam, h: tam });
+    }
+  }
+
+  // bônus: chance em % (soma 100), pontos, cor do texto flutuante e notas do arpejo 8 bits
+  const BONUS = {
+    moeda:    { chance: 68, pts: 10,  cor: '#f5c518', notas: [988, 1319] },
+    presente: { chance: 17, pts: 25,  cor: '#ff6b6b', notas: [784, 988, 1175] },
+    diamante: { chance: 10, pts: 50,  cor: '#7fd8ff', notas: [1319, 1568, 2093] },
+    estrela:  { chance: 5,  pts: 100, cor: '#fff36b', notas: [1047, 1319, 1568, 2093, 2637] },
+  };
+
+  function explodir(x, y) {
+    const cores = ['#fff3b0', '#ffd23f', '#ff7b00', '#e63946', '#555'];
+    for (let i = 0; i < 80; i++) {
+      const ang = Math.random() * 7, v = 80 + Math.random() * 450, vida = .5 + Math.random() * .8;
+      J.parts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida, total: vida,
+                     tam: 4 + Math.floor(Math.random() * 3) * 4, cor: cores[Math.floor(Math.random() * cores.length)] });
+    }
+    J.onda = { x, y, r: 0, vida: .45 };
+    J.flash = .15;
+    J.tremor = .5;
+  }
+
+  function atualizarEfeitos(dt) {
+    for (const p of J.parts) {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt;
+      p.vida -= dt;
+    }
+    J.parts = J.parts.filter(p => p.vida > 0);
+    for (const t of J.textos) { t.y -= 70 * dt; t.vida -= dt; }
+    J.textos = J.textos.filter(t => t.vida > 0);
+    if (J.onda) { J.onda.r += 700 * dt; J.onda.vida -= dt; if (J.onda.vida <= 0) J.onda = null; }
+    J.flash = Math.max(0, J.flash - dt);
+    J.tremor = Math.max(0, J.tremor - dt);
+  }
+
+  function atualizar(dt) {
+    J.t += dt;
+    J.vel = 320 + J.t * 12; // sem limite: acelera para sempre
+    if (motorJogo) motorJogo.o.frequency.setTargetAtTime(Math.min(420, 230 + J.t * 2), ac.currentTime, .1);
+    const passo = (450 + J.vel * .5) * dt;
+    if (teclas.ArrowLeft) J.x -= passo;
+    if (teclas.ArrowRight) J.x += passo;
+    if (J.alvoX != null) J.x += (J.alvoX - J.x) * Math.min(1, dt * 14);
+    J.x = Math.max(pistaX + CW / 2, Math.min(pistaX + pistaW - CW / 2, J.x));
+
+    const dy = J.vel * dt;
+    J.dist += dy;
+    if (J.dist >= J.prox) { gerarFileira(); J.prox = J.dist + CH * Math.max(1.9, 3 - J.t / 100); } // fileiras mais juntas com o tempo
+
+    const py = yJogador();
+    for (const o of J.objs) {
+      o.y += dy;
+      if (o.vx) o.x += o.vx * dt;
+      if (o.trocaFaixa && (o.x < pistaX + o.w / 2 || o.x > pistaX + pistaW - o.w / 2)) { // bate na borda e volta
+        o.x = Math.max(pistaX + o.w / 2, Math.min(pistaX + pistaW - o.w / 2, o.x));
+        o.vx = -o.vx;
+      }
+      // folga pequena: com mais de 5 px o carro parado em cima da linha entre faixas nunca batia
+      const bate = Math.abs(o.x - J.x) < (o.w + CW) / 2 - 2 && Math.abs(o.y - py) < (o.h + CH) / 2 - 4;
+      const b = BONUS[o.tipo];
+      if (b) {
+        if (bate) {
+          o.pego = true; J.pontos += b.pts; arpejo(b.notas);
+          J.textos.push({ txt: `+${b.pts}`, x: o.x, y: o.y, vida: .8, cor: b.cor });
+        }
+      } else if (bate) {
+        J.fim = true; J.fimEm = performance.now(); desligarMotor(); pararMusica(); somBatida();
+        explodir((o.x + J.x) / 2, (o.y + py) / 2);
+        if (J.pontos > recorde) { recorde = J.pontos; guardar('recordeCarro', recorde); }
+        return;
+      } else if (!o.contado && o.y - o.h / 2 > py + CH / 2) {
+        o.contado = true; J.pontos += 1;
+      }
+    }
+    J.objs = J.objs.filter(o => !o.pego && o.y < H + CH * 2);
+  }
+
+  function desenharCarro(x, y, w, h, cor) { // frente para cima
+    g2.fillStyle = '#111';
+    for (const [rx, ry] of [[-1, -.3], [1, -.3], [-1, .3], [1, .3]])
+      g2.fillRect(x + rx * w / 2 - w * .12, y + ry * h - h * .1, w * .24, h * .2);
+    g2.fillStyle = cor;
+    g2.beginPath(); g2.roundRect(x - w / 2, y - h / 2, w, h, w * .3); g2.fill();
+    g2.fillStyle = '#bfe8ff';
+    g2.fillRect(x - w * .35, y - h * .22, w * .7, h * .16); // para-brisa
+    g2.fillRect(x - w * .3, y + h * .22, w * .6, h * .1);   // vidro traseiro
+    g2.fillStyle = '#ffe680';
+    g2.fillRect(x - w * .4, y - h / 2 + 2, w * .2, h * .05);
+    g2.fillRect(x + w * .2, y - h / 2 + 2, w * .2, h * .05);
+  }
+
+  function texto(t, x, y, tam, alinhar = 'center', cor = '#fff') {
+    g2.font = `bold ${tam}px "Courier New", monospace`;
+    g2.textAlign = alinhar;
+    g2.fillStyle = '#000'; g2.fillText(t, x + 2, y + 2);
+    g2.fillStyle = cor; g2.fillText(t, x, y);
+  }
+
+  function poligono(pontos, cor) {
+    g2.fillStyle = cor;
+    g2.beginPath();
+    pontos.forEach(([px, py], i) => i ? g2.lineTo(px, py) : g2.moveTo(px, py));
+    g2.fill();
+  }
+
+  function desenharAnimal(o) { // visto de cima, cabeça para o lado em que anda
+    const { x, y, w, h, especie } = o, dir = Math.sign(o.vx);
+    const passo = Math.sin(J.t * 14 + x * .1) * w * .08; // patas balançando
+    const cores = { vaca: ['#f4f4f4', '#222', '#f5b7b1'], capivara: ['#8d6e4a', '#5d4630', '#5d4630'], pato: ['#fafafa', '#e67e22', '#e67e22'] }[especie];
+    g2.fillStyle = especie === 'pato' ? '#e67e22' : cores[1];
+    for (const [lx, ly, s] of [[-.25, -1, 1], [.25, -1, -1], [-.25, 1, -1], [.25, 1, 1]])
+      if (especie !== 'pato' || lx < 0) g2.fillRect(x + lx * w + s * passo - w * .05, y + ly * h * .45 - h * .1, w * .1, h * .2);
+    g2.fillStyle = cores[0];
+    g2.beginPath(); g2.ellipse(x, y, w * .4, h * .42, 0, 0, 7); g2.fill();
+    if (especie === 'vaca') {
+      g2.fillStyle = '#222';
+      g2.beginPath(); g2.ellipse(x - w * .12, y - h * .1, w * .1, h * .14, 0, 0, 7); g2.fill();
+      g2.beginPath(); g2.ellipse(x + w * .15, y + h * .15, w * .08, h * .1, 0, 0, 7); g2.fill();
+    }
+    const hx = x + dir * w * .42; // cabeça
+    g2.fillStyle = especie === 'capivara' ? cores[1] : cores[0];
+    g2.beginPath(); g2.ellipse(hx, y, w * .14, h * (especie === 'pato' ? .25 : .3), 0, 0, 7); g2.fill();
+    g2.fillStyle = cores[2]; // focinho ou bico
+    if (especie === 'pato') poligono([[hx + dir * w * .1, y - h * .1], [hx + dir * w * .28, y], [hx + dir * w * .1, y + h * .1]], cores[2]);
+    else { g2.beginPath(); g2.ellipse(hx + dir * w * .1, y, w * .05, h * .16, 0, 0, 7); g2.fill(); }
+    g2.fillStyle = '#000'; // olhos
+    g2.fillRect(hx - 2, y - h * .14, 3, 3);
+    g2.fillRect(hx - 2, y + h * .1, 3, 3);
+  }
+
+  function desenharBonus(o) {
+    const { x, y, w, h } = o;
+    if (o.tipo === 'moeda') {
+      const giro = Math.abs(Math.cos(J.t * 6 + x));
+      g2.fillStyle = '#b7950b';
+      g2.beginPath(); g2.ellipse(x, y, w / 2 * giro + 1, h / 2, 0, 0, 7); g2.fill();
+      g2.fillStyle = '#f5c518';
+      g2.beginPath(); g2.ellipse(x, y, w / 2 * giro * .75 + 1, h / 2 * .75, 0, 0, 7); g2.fill();
+    } else if (o.tipo === 'presente') {
+      g2.fillStyle = '#c0392b'; g2.fillRect(x - w / 2, y - h / 2 + h * .15, w, h * .85);
+      g2.fillStyle = '#f1c40f';
+      g2.fillRect(x - w * .09, y - h / 2 + h * .15, w * .18, h * .85);
+      g2.fillRect(x - w / 2, y + h * .05, w, h * .16);
+      poligono([[x, y - h * .32], [x - w * .35, y - h / 2], [x - w * .3, y - h * .25]], '#f1c40f');
+      poligono([[x, y - h * .32], [x + w * .35, y - h / 2], [x + w * .3, y - h * .25]], '#f1c40f');
+    } else if (o.tipo === 'diamante') {
+      poligono([[x - w * .3, y - h * .4], [x + w * .3, y - h * .4], [x + w * .5, y - h * .1], [x, y + h * .5], [x - w * .5, y - h * .1]], '#2e86c1');
+      poligono([[x - w * .3, y - h * .4], [x + w * .3, y - h * .4], [x + w * .5, y - h * .1], [x - w * .5, y - h * .1]], '#aee6ff');
+      poligono([[x - w * .15, y - h * .1], [x + w * .15, y - h * .1], [x, y + h * .5]], '#5dade2');
+      if (Math.sin(J.t * 8 + x) > .6) { g2.fillStyle = '#fff'; g2.fillRect(x + w * .25, y - h * .5, 4, 4); } // brilho piscando
+    } else { // estrela girando
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? w * .22 : w * .5, a = J.t * 3 + i * Math.PI / 5;
+        pts.push([x + Math.sin(a) * r, y - Math.cos(a) * r]);
+      }
+      poligono(pts, '#f9e231');
+      g2.strokeStyle = '#b7950b'; g2.lineWidth = 2; g2.closePath(); g2.stroke();
+    }
+  }
+
+  function desenhar() {
+    g2.save();
+    if (J.tremor > 0) g2.translate((Math.random() - .5) * J.tremor * 40, (Math.random() - .5) * J.tremor * 40);
+    g2.fillStyle = '#2e6b34'; g2.fillRect(-30, -30, W + 60, H + 60);
+    g2.fillStyle = '#444'; g2.fillRect(pistaX, 0, pistaW, H);
+    // zebras laterais e faixas tracejadas rolando com a distância
+    const off = J.dist % 60;
+    for (let y = -60 + off; y < H; y += 60) {
+      g2.fillStyle = '#c0392b'; g2.fillRect(pistaX - 10, y, 10, 30); g2.fillRect(pistaX + pistaW, y, 10, 30);
+      g2.fillStyle = '#fff'; g2.fillRect(pistaX - 10, y + 30, 10, 30); g2.fillRect(pistaX + pistaW, y + 30, 10, 30);
+      for (let i = 1; i < FAIXAS; i++) g2.fillRect(pistaX + pistaW / FAIXAS * i - 2, y, 4, 30);
+    }
+
+    for (const o of J.objs) {
+      if (o.tipo === 'carro') desenharCarro(o.x, o.y, o.w, o.h, o.cor);
+      else if (o.tipo === 'cone') {
+        g2.fillStyle = '#e67e22';
+        g2.beginPath(); g2.moveTo(o.x, o.y - o.h / 2); g2.lineTo(o.x + o.w / 2, o.y + o.h / 2); g2.lineTo(o.x - o.w / 2, o.y + o.h / 2); g2.fill();
+        g2.fillStyle = '#fff'; g2.fillRect(o.x - o.w * .2, o.y, o.w * .4, o.h * .12);
+      } else if (o.tipo === 'animal') desenharAnimal(o);
+      else desenharBonus(o);
+    }
+    desenharCarro(J.x, yJogador(), CW, CH, J.fim ? '#3a2a2a' : '#e74c3c'); // queimado depois da batida
+
+    // explosão: onda de choque, pedaços em pixels e clarão
+    if (J.onda) {
+      g2.strokeStyle = `rgba(255,220,120,${J.onda.vida / .45})`;
+      g2.lineWidth = 6;
+      g2.beginPath(); g2.arc(J.onda.x, J.onda.y, J.onda.r, 0, 7); g2.stroke();
+    }
+    for (const p of J.parts) {
+      g2.globalAlpha = Math.min(1, p.vida / p.total * 1.5);
+      g2.fillStyle = p.cor;
+      g2.fillRect(p.x - p.tam / 2, p.y - p.tam / 2, p.tam, p.tam);
+    }
+    g2.globalAlpha = 1;
+    for (const t of J.textos) {
+      g2.globalAlpha = Math.min(1, t.vida * 2);
+      texto(t.txt, t.x, t.y, 22, 'center', t.cor);
+    }
+    g2.globalAlpha = 1;
+    g2.restore();
+    if (J.flash > 0) { g2.fillStyle = `rgba(255,255,255,${J.flash / .15 * .8})`; g2.fillRect(0, 0, W, H); }
+
+    texto(`PONTOS ${J.pontos}`, 14, 32, 20, 'left');
+    texto(`RECORDE ${recorde}`, 14, 58, 16, 'left');
+    texto(`${Math.round(30 + J.t)} km/h`, 14, 82, 16, 'left'); // só o número: 30 km/h no início, +1 por segundo
+    if (J.t < 3 && !J.fim) texto('Setas ou arraste para desviar', W / 2, H * .3, Math.min(22, W / 18));
+
+    if (J.fim && performance.now() - J.fimEm > 900) { // deixa a explosão aparecer antes do placar
+      g2.fillStyle = 'rgba(0,0,0,.6)'; g2.fillRect(0, 0, W, H);
+      texto('BATEU!', W / 2, H * .38, Math.min(64, W / 7));
+      texto(`${J.pontos} pontos`, W / 2, H * .38 + 50, 26);
+      texto('Toque, clique ou Espaço para jogar de novo', W / 2, H * .38 + 100, Math.min(18, W / 30));
+    }
+  }
+
+  function reiniciarSePossivel() { // espera um pouco após bater para não reiniciar sem querer
+    if (J.fim && performance.now() - J.fimEm > 1100) iniciarJogo();
+  }
+  addEventListener('keydown', e => {
+    if (jogo.hidden) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { teclas[e.key] = true; J.alvoX = null; e.preventDefault(); }
+    if (e.key === ' ' || e.key === 'Enter') { reiniciarSePossivel(); e.preventDefault(); }
+    if (e.key === 'Escape') sairJogo();
+  });
+  addEventListener('keyup', e => { teclas[e.key] = false; });
+  tela.addEventListener('pointermove', e => { J.alvoX = e.clientX; });
+  tela.addEventListener('pointerdown', e => { J.alvoX = e.clientX; reiniciarSePossivel(); });
+  sair.addEventListener('click', sairJogo);
+  carro.addEventListener('animationend', e => { if (e.animationName === 'arranca') iniciarJogo(); });
+
+  // sons 8 bits do jogo; mudos se o navegador ainda não liberou o áudio
+  function bip(freq, dur, depois = 0, vol = .2, freqFim = freq) {
+    if (!ac || ac.state !== 'running') return;
+    const t = ac.currentTime + .02 + depois, o = ac.createOscillator(), gv = ac.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freqFim, t + dur);
+    gv.gain.setValueAtTime(vol, t);
+    gv.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(gv).connect(ac.destination);
+    o.start(t); o.stop(t + dur);
+  }
+  // música de fundo do jogo: 4 compassos de 4 notas, em loop.
+  // Baixo uma oitava acima do normal porque notas muito graves somem em caixinha de notebook.
+  const NOTA = { B2: 123.47, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220,
+                 D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25 };
+  const MELODIA = 'A4 C5 E5 E5  D5 C5 A4 G4  A4 C5 D5 E5  G4 E4 D4 E4'.split(/\s+/); // Lá Dó Mi Mi | Ré Dó Lá Sol | ...
+  const BAIXO   = 'A3 A3 E3 E3  G3 G3 D3 D3  F3 F3 C3 C3  E3 E3 B2 B2'.split(/\s+/); // Lá Lá Mi Mi | Sol Sol Ré Ré | ...
+  // estilo de música de corrida 16 bits: andamento rápido, baixo pulsando em colcheias
+  // (nota e a oitava dela alternando), bateria 8 bits e eco no lead
+  const PASSO = .14; // segundos por colcheia; cada nota da melodia dura 2 passos
+  let musica = null;
+  function tocarMusica() {
+    pararMusica();
+    if (!ac || ac.state !== 'running') return;
+    const saida = ac.createGain(), filtro = ac.createBiquadFilter();
+    const eco = ac.createDelay(), retorno = ac.createGain(), mixEco = ac.createGain();
+    filtro.type = 'lowpass'; filtro.frequency.value = 2200; // tira o chiado da onda quadrada
+    eco.delayTime.value = PASSO * 3; retorno.gain.value = .3; mixEco.gain.value = .3;
+    filtro.connect(saida);
+    filtro.connect(eco); eco.connect(retorno).connect(eco); eco.connect(mixEco).connect(saida);
+    saida.connect(ac.destination);
+    musica = { saida, filtro, prox: ac.currentTime + .1, i: 0 };
+    musica.timer = setInterval(agendarMusica, 100);
+    agendarMusica();
+  }
+  // acelera junto com o carro: proporcional à raiz da velocidade, no máximo 1,7x o andamento inicial
+  const passoAtual = () => PASSO / Math.min(1.7, Math.sqrt(J.vel / 320));
+  function agendarMusica() { // agenda sempre um pouco à frente para o ritmo não falhar
+    while (musica.prox < ac.currentTime + .3) {
+      const i = musica.i, t = musica.prox, k = Math.floor(i / 2) % MELODIA.length, p = passoAtual();
+      if (i % 2 === 0) notaMusica(NOTA[MELODIA[k]], 'square', .045, t, p * 2, musica.filtro, true);
+      notaMusica(NOTA[BAIXO[k]] * (i % 2 ? 2 : 1), 'triangle', .13, t, p, musica.saida);
+      bateria(i % 4 === 0 ? 'bumbo' : i % 4 === 2 ? 'caixa' : 'chimbal', t);
+      musica.i++;
+      musica.prox += p;
+    }
+  }
+  function notaMusica(freq, tipo, vol, t, dur, destino, vibrato) {
+    const o = ac.createOscillator(), gv = ac.createGain();
+    o.type = tipo; o.frequency.value = freq;
+    if (vibrato) { // vibrato leve depois do ataque, como os leads dos jogos de 16 bits
+      const lfo = ac.createOscillator(), gl = ac.createGain();
+      lfo.frequency.value = 6; gl.gain.setValueAtTime(0, t); gl.gain.linearRampToValueAtTime(freq * .012, t + dur * .6);
+      lfo.connect(gl).connect(o.frequency); lfo.start(t); lfo.stop(t + dur);
+    }
+    gv.gain.setValueAtTime(vol, t);
+    gv.gain.linearRampToValueAtTime(vol * .6, t + dur * .5);
+    gv.gain.linearRampToValueAtTime(0, t + dur * .95);
+    o.connect(gv).connect(destino);
+    o.start(t); o.stop(t + dur);
+  }
+  function bateria(peca, t) {
+    if (peca === 'bumbo') { // seno caindo de tom
+      const o = ac.createOscillator(), gv = ac.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .12);
+      gv.gain.setValueAtTime(.35, t); gv.gain.exponentialRampToValueAtTime(.001, t + .15);
+      o.connect(gv).connect(musica.saida); o.start(t); o.stop(t + .15);
+      return;
+    }
+    const r = ac.createBufferSource(), f = ac.createBiquadFilter(), gv = ac.createGain();
+    const caixa = peca === 'caixa', dur = caixa ? .12 : .03;
+    r.buffer = ruido8(); r.loop = true;
+    f.type = caixa ? 'bandpass' : 'highpass'; f.frequency.value = caixa ? 1800 : 6000;
+    gv.gain.setValueAtTime(caixa ? .12 : .025, t); gv.gain.exponentialRampToValueAtTime(.001, t + dur);
+    r.connect(f).connect(gv).connect(musica.saida); r.start(t); r.stop(t + dur);
+  }
+  function pararMusica() {
+    if (!musica) return;
+    clearInterval(musica.timer);
+    musica.saida.gain.setTargetAtTime(0, ac.currentTime, .05);
+    musica = null;
+  }
+
+  // motor do jogo: onda triangular abafada que pulsa no volume ("vrum" contínuo).
+  // Nada de onda quadrada nem tom saltando: tocando sem parar, isso virava chiado.
+  let motorJogo;
+  function ligarMotor() {
+    desligarMotor();
+    if (!ac || ac.state !== 'running') return;
+    const o = ac.createOscillator(), ronco = ac.createOscillator(), gr = ac.createGain(), gv = ac.createGain();
+    const filtro = ac.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = 230;
+    filtro.type = 'lowpass'; filtro.frequency.value = 500;
+    ronco.type = 'sine'; ronco.frequency.value = 25;
+    gv.gain.value = .1;   // volume médio
+    gr.gain.value = .05;  // o pulsar sobe e desce o volume em metade
+    ronco.connect(gr).connect(gv.gain);
+    o.connect(filtro).connect(gv).connect(ac.destination);
+    o.start(); ronco.start();
+    motorJogo = { o, ronco, gv };
+  }
+  function desligarMotor() {
+    if (!motorJogo) return;
+    const t = ac.currentTime;
+    motorJogo.gv.gain.setTargetAtTime(0, t, .05);
+    motorJogo.o.stop(t + .3); motorJogo.ronco.stop(t + .3);
+    motorJogo = null;
+  }
+  // notas rápidas em sequência; a última soa mais longa
+  const arpejo = notas => notas.forEach((f, i) => bip(f, i === notas.length - 1 ? .25 : .07, i * .06));
+  function somBatida() {
+    bip(300, .6, 0, .3, 40);      // queda de tom
+    bip(120, 1.1, .05, .3, 30);   // estrondo grave
+    if (!ac || ac.state !== 'running') return;
+    const r = ac.createBufferSource(), gv = ac.createGain(), t = ac.currentTime + .02;
+    r.buffer = ruido8();
+    r.loop = true;
+    gv.gain.setValueAtTime(.6, t);
+    gv.gain.exponentialRampToValueAtTime(.001, t + 1.2);
+    r.connect(gv).connect(ac.destination);
+    r.start(t); r.stop(t + 1.2);
+  }
+
+  testar.addEventListener('click', efeitoChegada);
+  jogar.addEventListener('click', () => { jogar.hidden = true; animarCarro(); });
+  tick();
+  setInterval(tick, 1000);
+
+  // parallax: mouse no desktop, inclinação do aparelho no celular
+  const itens = document.querySelectorAll('[data-depth]');
+  const card = document.querySelector('.card');
+  function mover(x, y) { // x e y entre -1 e 1
+    itens.forEach(el => {
+      const p = el.dataset.depth;
+      el.style.transform = `translate(${x * p}px, ${y * p}px)`;
+    });
+    // perspective() no próprio card: perspective no body faria os elementos fixos (jogo) andarem com a rolagem
+    card.style.transform += ` perspective(1000px) rotateX(${-y * 6}deg) rotateY(${x * 6}deg)`;
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    addEventListener('pointermove', e =>
+      mover(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1));
+    addEventListener('deviceorientation', e => {
+      if (e.gamma != null) mover(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 30)));
+    });
+  }
+</script>
+</body>
+</html>
