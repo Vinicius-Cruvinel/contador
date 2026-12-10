@@ -44,6 +44,7 @@
   .testar { display: block; margin: 1.5rem auto 0; padding: .6rem 1.4rem; border-radius: 999px; cursor: pointer;
             font: inherit; font-size: .85rem; color: #fff; background: rgba(255,255,255,.15);
             border: 1px solid rgba(255,255,255,.35); }
+  .aviso { margin: 1.2rem 0 0; text-align: center; font-size: .8rem; opacity: .7; }
   .testar:hover { background: rgba(255,255,255,.25); }
 
   /* carrinho: entra pela esquerda, ronca parado no meio e arranca para a direita */
@@ -93,8 +94,7 @@
     <div class="box"><div class="n" id="m">0</div><div class="l">minutos</div></div>
     <div class="box"><div class="n" id="s">0</div><div class="l">segundos</div></div>
   </div>
-  <button class="testar" id="testar">Testar efeito</button>
-</main>
+  <p class="aviso" id="somAviso">Clique ou toque na tela para ativar o som</p></main>
 
 <div class="pista" aria-hidden="true">
   <div class="carro" id="carro">
@@ -126,11 +126,26 @@
     h.textContent = Math.floor(seg % 86400 / 3600);
     m.textContent = Math.floor(seg % 3600 / 60);
     s.textContent = seg % 60;
+    if (seg > 0) tique(seg);
     if (seg === 0 && !chegou) {
       chegou = true;
       efeitoChegada();
     }
   }
+
+  // tique-taque baixinho a cada segundo; nos últimos 10 s vira um bip mais agudo
+  function tique(seg) {
+    if (seg <= 10) bip(1568, .08, 0, .08);
+    else bip(seg % 2 ? 1100 : 850, .03, 0, .04);
+  }
+  // o navegador só libera som depois de um clique ou toque na página
+  function ativarSom() {
+    ac ||= new AudioContext();
+    ac.resume();
+    somAviso.hidden = true;
+  }
+  addEventListener('pointerdown', ativarSom, { once: true });
+  addEventListener('keydown', ativarSom, { once: true });
 
   // zeros no card, card some, fogos começam, carrinho entra; o jogo abre quando o carrinho sai
   const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -138,19 +153,13 @@
     if (efeitoAtivo) return;
     efeitoAtivo = true;
     ac ||= new AudioContext();
-    ac.resume(); // chamado ainda dentro do clique do botão de teste, quando houver
+    ac.resume(); // só libera o som se a página já recebeu um clique
     d.textContent = h.textContent = m.textContent = s.textContent = 0;
     await espera(900);
     card.classList.add('sumiu');
     iniciarFogos();
     await espera(700);
     animarCarro();
-  }
-  function voltarAoContador() {
-    pararFogos();
-    card.classList.remove('sumiu');
-    efeitoAtivo = false;
-    tick();
   }
 
   // ===== fogos de artifício em pixels =====
@@ -352,9 +361,9 @@
     jogo.hidden = true;
     desligarMotor();
     pararMusica();
-    // no teste volta o contador; depois da hora de verdade ficam os fogos e um botão para jogar de novo
-    if (chegou) { iniciarFogos(); jogar.hidden = false; }
-    else voltarAoContador();
+    // o card não volta: ficam os fogos e um botão para jogar de novo
+    iniciarFogos();
+    jogar.hidden = false;
   }
 
   function loop(agora) {
@@ -761,7 +770,6 @@
     r.start(t); r.stop(t + 1.2);
   }
 
-  testar.addEventListener('click', efeitoChegada);
   jogar.addEventListener('click', () => { jogar.hidden = true; animarCarro(); });
   tick();
   setInterval(tick, 1000);
